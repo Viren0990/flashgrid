@@ -1,0 +1,30 @@
+{
+  "name": "@repo/database",
+  "version": "0.0.0",
+  "main": "./prisma/dist/index.js",
+  "types": "./prisma/dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./prisma/dist/index.d.ts",
+      "default": "./prisma/dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p prisma/tsconfig.json",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@nestjs/core": "^11.0.1",
+    "@nestjs/platform-express": "^11.0.1",
+    "@prisma/client": "^5.22.0",
+    "@types/node": "^22.19.3",
+    "prisma": "^5.22.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  }
+}

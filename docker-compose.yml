@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  # 1. RabbitMQ - The Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management # 'management' tag gives us the UI dashboard
+    container_name: flashgrid_rabbitmq
+    ports:
+      - "5672:5672" # The port used by your NestJS apps
+      - "15672:15672" # The UI Dashboard (http://localhost:15672)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq # Persist data if container restarts
+    networks:
+      - flashgrid_net
+
+  # 2. Redis - The Atomic Counter & Lock
+  redis:
+    image: redis:alpine
+    container_name: flashgrid_redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --notify-keyspace-events Ex
+    volumes:
+      - redis_data:/data
+    networks:
+      - flashgrid_net
+
+# Define shared network
+networks:
+  flashgrid_net:
+    driver: bridge
+
+# Define volumes for data persistence
+volumes:
+  rabbitmq_data:
+  redis_data:
