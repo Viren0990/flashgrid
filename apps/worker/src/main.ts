@@ -15,13 +15,14 @@ async function bootstrap() {
       urls: [configService.getOrThrow<string>('RABBITMQ_URL')],
       queue: 'reservations_queue',
       noAck: false,
+      prefetchCount: 1,
       queueOptions: {
-        durable: true,
+        durable: false,
       },
     },
   });
 
   await app.listen();
-  console.log('Worker is listening on reservations_queue... 🐰');
+  console.log('Worker is listening on reservations_queue...');
 }
 bootstrap(); 

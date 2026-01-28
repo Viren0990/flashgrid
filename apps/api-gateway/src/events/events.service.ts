@@ -9,15 +9,15 @@ export class EventsService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject('REDIS_CLIENT') private readonly redis: Redis,
-  ) {}
+  ) { }
 
   async createEvent(data: EventDto) {
     try {
       const event = await this.prisma.event.create({ data });
       await this.redis.set(`event:${event.id}:stock`, event.totalTickets);
-      console.log(
-        `[Redis] Initialized stock for event ${event.id} to ${event.totalTickets}`,
-      );
+      //console.log(
+      //  `[Redis] Initialized stock for event ${event.id} to ${event.totalTickets}`,
+      //);
       return event;
     } catch {
       throw new InternalServerErrorException('Event creation failed');

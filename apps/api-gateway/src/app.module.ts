@@ -9,6 +9,7 @@ import { EventsModule } from './events/events.module';
 import { RedisModule } from './redis/redis.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { PaymentsModule } from './payments/payments.module';
+import { SimulationModule } from './simulation/simulation.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { PaymentsModule } from './payments/payments.module';
     RedisModule,
     ReservationsModule,
     PaymentsModule,
+    SimulationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

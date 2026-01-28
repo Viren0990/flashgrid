@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -32,5 +33,15 @@ export class ReservationsController {
       status: 'queued',
       message: 'Ticket request received. Check your dashboard for confirmation.'
     };
+  }
+
+  @Get('status/:eventId')
+  @UseGuards(AuthGuard('jwt'))
+  async getReservationStatus(
+    @Param('eventId') eventId: string,
+    @Req() req: Request & { user: { id: string } },
+  ) {
+    const reservationSystem = await this.reservationsService.getReservationSystem(req.user.id, eventId);
+    return reservationSystem;
   }
 }

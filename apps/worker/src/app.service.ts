@@ -9,8 +9,11 @@ export class AppService {
     @Inject('REDIS_CLIENT') private readonly redis: Redis,
   ) { }
 
+  private readonly HOLD_DURATION = 100;
+
   async reserveTicket(userId: string, eventId: string) {
-    console.log(`⚡ Processing ticket for User ${userId} on Event ${eventId}`);
+    await this.redis.incr('stats:processed');
+
     try {
       const luaScript = `
         local stock = tonumber(redis.call('GET', KEYS[1]))
@@ -30,7 +33,7 @@ export class AppService {
 
       const stockKey = `event:${eventId}:stock`;
       const holdKey = `hold:${eventId}:${userId}`;
-      const ttl = 10;
+      const ttl = this.HOLD_DURATION;
 
       const result = await this.redis.eval(
         luaScript,
@@ -41,53 +44,51 @@ export class AppService {
       );
 
       if (result === 1) {
-        console.log('✅ Stock secured! Creating pending order...');
+        await this.redis.incr('stats:success');
         try {
           await this.createPendingOrder(userId, eventId);
           await this.redis.publish('reservation_updates', JSON.stringify({
-            TYPE: 'TICKET_RESERVED',
             userId,
             eventId,
+            status: 'RESERVED',
             message: 'Success! You have 10 minutes to complete the payment.',
-            timestamp: Date.now().toString(),
+            expiresAt: Date.now() + this.HOLD_DURATION * 1000,
           }));
 
         } catch (dbError) {
-          console.error('🔥 CRITICAL: DB Write Failed! initiating Rollback...', dbError);
+        
+          await this.redis.decr('stats:success');
+          await this.redis.incr('stats:failed');
 
           await this.redis.incr(stockKey);
           await this.redis.del(holdKey);
 
-          console.log('♻️ Rollback complete. Stock restored.');
-
           await this.redis.publish('reservation_updates', JSON.stringify({
-            TYPE: 'ERROR',
             userId,
             eventId,
+            status: 'ERROR',
             message: 'System error during reservation. Please try again.',
-            timestamp: Date.now().toString(),
+            expiresAt: Date.now() + this.HOLD_DURATION * 1000,
           }));
         }
       } else if (result === 0) {
-        console.log('❌ SOLD OUT! Notify user...');
+        await this.redis.incr('stats:failed');
         await this.redis.publish('reservation_updates', JSON.stringify({
-          TYPE: 'SOLD_OUT',
           userId,
           eventId,
-          message: 'Sorry! The event is already sold out.',
-          timestamp: Date.now().toString(),
+          status: 'SOLD_OUT',
+          message: 'Sorry! The event is already sold out.'
         }));
       } else {
-        console.error('⚠️ Event not initialized in Redis');
+        await this.redis.incr('stats:failed');
       }
 
     } catch (err) {
-      console.error('❌ Error processing ticket reservation:', err);
+      await this.redis.incr('stats:failed');
     }
   }
 
   private async createPendingOrder(userId: string, eventId: string) {
-    // Database write happens ONLY if Redis says "Yes"
     await this.prisma.reservation.create({
       data: {
         userId,
@@ -95,6 +96,6 @@ export class AppService {
         status: 'PENDING',
       },
     });
-    console.log('💾 Order saved to Postgres (PENDING)');
+
   }
 }

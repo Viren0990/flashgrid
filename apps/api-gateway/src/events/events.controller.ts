@@ -5,10 +5,10 @@ import { EventDto } from '@repo/types';
 
 @Controller('events')
 export class EventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(private readonly eventsService: EventsService) { }
 
   @Post()
-  @UseGuards(AuthGuard('jwt'))
+  //@UseGuards(AuthGuard('jwt'))
   async createEvent(@Body() eventDto: EventDto) {
     return this.eventsService.createEvent(eventDto);
   }

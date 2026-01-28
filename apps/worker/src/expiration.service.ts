@@ -16,8 +16,6 @@ export class ExpirationService implements OnModuleInit, OnModuleDestroy {
     async onModuleInit() {
         await this.subClient.subscribe('__keyevent@0__:expired');
 
-        console.log('⏰ Expiration Listener Active: Watching for dead keys...');
-
         this.subClient.on('message', async (channel, message) => {
             if (message.startsWith('hold:')) {
                 await this.handleExpiredReservation(message);
@@ -69,15 +67,14 @@ export class ExpirationService implements OnModuleInit, OnModuleDestroy {
                     await this.redis.incrby(`event:${eventId}:stock`, update.count);
 
                     await this.redis.publish('reservation_updates', JSON.stringify({
-                        type: 'TICKET_EXPIRED',
                         userId,
                         eventId,
-                        message: 'Time is up! Your reservation has been cancelled.',
-                        timestamp: new Date().toISOString()
+                        status: 'EXPIRED', // 👈 Matches frontend case
+                        message: 'Time is up! Your reservation has been cancelled.'
                     }));
-                    console.log(`♻️ Stock restored: +${update.count} for Event ${eventId}.`);
+                    console.log(`Stock restored: +${update.count} for Event ${eventId}.`);
                 } else {
-                    console.log(`⚠️ Race condition avoided. Order was already handled.`);
+                    console.log(`Race condition avoided. Order was already handled.`);
                 }
             });
         } catch (error) {
