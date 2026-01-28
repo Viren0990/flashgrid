@@ -10,22 +10,22 @@ The architecture follows the Producer-Consumer pattern to manage load leveling.
 
 ```mermaid
 graph TD
-    User[Clients / Stress Test] -->|HTTP POST /reserve| Gateway[API Gateway (NestJS)]
+    User["Clients / Stress Test"] -->|HTTP POST /reserve| Gateway["API Gateway (NestJS)"]
     
     subgraph "Ingestion Layer"
-        Gateway -->|1. Check Cache| Redis[Redis Cluster]
-        Gateway -->|2. Publish Event| RMQ[RabbitMQ (Reservations Queue)]
+        Gateway -->|"1. Check Cache"| Redis["Redis Cluster"]
+        Gateway -->|"2. Publish Event"| RMQ["RabbitMQ (Reservations Queue)"]
     end
     
     subgraph "Processing Layer"
-        RMQ -->|3. Consume Message| Worker[Worker Service (NestJS)]
-        Worker -->|4. Atomic Stock Check (Lua Script)| Redis
-        Worker -->|5. Persist Transaction| DB[(PostgreSQL)]
+        RMQ -->|"3. Consume Message"| Worker["Worker Service (NestJS)"]
+        Worker -->|"4. Atomic Stock Check (Lua)"| Redis
+        Worker -->|"5. Persist Transaction"| DB[("PostgreSQL")]
     end
     
     subgraph "Real-Time Feedback"
-        Worker -.->|6. Pub/Sub Update| Gateway
-        Gateway -.->|7. WebSocket Emit| Dashboard[Admin Dashboard (Next.js)]
+        Worker -.->|"6. Pub/Sub Update"| Gateway
+        Gateway -.->|"7. WebSocket Emit"| Dashboard["Admin Dashboard (Next.js)"]
     end
 
 ```
