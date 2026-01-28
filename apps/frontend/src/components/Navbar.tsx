@@ -25,15 +25,10 @@ export function Navbar() {
                         <Link href="/dashboard/stimulation" className="hover:text-white transition-colors">
                             Stress Test
                         </Link>
-                        <Link href="#" className="hover:text-white transition-colors">
+                        <Link href="/events" className="hover:text-white transition-colors">
                             Events
                         </Link>
-                        <Link href="#" className="hover:text-white transition-colors">
-                            About
-                        </Link>
-                        <Link href="#" className="hover:text-white transition-colors">
-                            Contact
-                        </Link>
+                       
                     </div>
 
                     {/* Right Side Actions */}

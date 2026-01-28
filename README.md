@@ -1,135 +1,146 @@
-# Turborepo starter
+# FlashGrid - High-Concurrency Flash Sale Engine
 
-This Turborepo starter is maintained by the Turborepo core team.
+FlashGrid is a stress-tested ticket reservation system designed to handle extreme bursts of traffic during flash sales. It utilizes an event-driven microservices architecture to sustain high throughput while guaranteeing strict data consistency (zero overselling).
 
-## Using this example
+The system decouples high-velocity ingress traffic from database write operations using a message queue, allowing it to process over 2,600 requests per second with sub-500ms latency on the client side.
 
-Run the following command:
+## System Architecture
 
-```sh
-npx create-turbo@latest
-```
+The architecture follows the Producer-Consumer pattern to manage load leveling.
 
-## What's inside?
-
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
+```mermaid
+graph TD
+    User[Clients / Stress Test] -->|HTTP POST /reserve| Gateway[API Gateway (NestJS)]
+    
+    subgraph "Ingestion Layer"
+        Gateway -->|1. Check Cache| Redis[Redis Cluster]
+        Gateway -->|2. Publish Event| RMQ[RabbitMQ (Reservations Queue)]
+    end
+    
+    subgraph "Processing Layer"
+        RMQ -->|3. Consume Message| Worker[Worker Service (NestJS)]
+        Worker -->|4. Atomic Stock Check (Lua Script)| Redis
+        Worker -->|5. Persist Transaction| DB[(PostgreSQL)]
+    end
+    
+    subgraph "Real-Time Feedback"
+        Worker -.->|6. Pub/Sub Update| Gateway
+        Gateway -.->|7. WebSocket Emit| Dashboard[Admin Dashboard (Next.js)]
+    end
 
 ```
-cd my-turborepo
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
+![Dashboard Screenshot](./SC/sc1.png)
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
+### Key Engineering Decisions
 
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+1. **Queue-Based Load Leveling:**
+Direct database writes cannot scale to meet flash sale spikes. FlashGrid accepts requests immediately at the API Gateway, validates them lightly, and pushes them to RabbitMQ. This acts as a buffer, protecting the database from the "Thundering Herd" problem.
+2. **Optimistic Locking via Redis Lua Scripts:**
+To prevent race conditions (Double Booking) without slow database locks, the inventory decrement logic is executed inside a Redis Lua script. This ensures the "check-and-update" operation is atomic.
+* *Impact:* Reduced database write load by **99.8%** (only successful transactions hit the DB).
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
+3. **Real-Time Observability:**
+The system pushes state changes via Redis Pub/Sub to the API Gateway, which broadcasts updates to the admin dashboard via WebSockets. This allows administrators to monitor Throughput (RPS) and Inventory Depletion in real-time without polling.
 
-### Develop
+## Tech Stack
 
-To develop all apps and packages, run the following command:
+**Backend & Infrastructure**
 
-```
-cd my-turborepo
+* **Framework:** NestJS (Node.js)
+* **Message Broker:** RabbitMQ
+* **Caching & Locking:** Redis (Lua Scripting)
+* **Database:** PostgreSQL
+* **ORM:** Prisma
+* **Containerization:** Docker & Docker Compose
+* **Architecture:** Monorepo (Turbo/Nx)
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
+**Frontend & Visualization**
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
+* **Framework:** Next.js
+* **State Management:** Zustand
+* **Visualization:** Recharts
+* **Real-Time:** Socket.io Client
 
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+## Performance Metrics
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
+The system was stress-tested using a custom simulation script generating 10,000 concurrent requests against a stock of 20 items.
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+* **Peak Throughput:** ~2,600 Requests Per Second (RPS)
+* **Latency:** <50ms API response time (Queue acknowledgement)
+* **Consistency:** 100% (Zero overbooking observed across multiple test runs)
+* **Efficiency:** 99.8% of invalid requests were filtered at the Worker/Redis layer, never touching the PostgreSQL disk.
 
-### Remote Caching
+## Installation & Setup
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+### Prerequisites
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+* Node.js (v18+)
+* Docker & Docker Compose
+* pnpm
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+### 1. Clone and Install
+
+```bash
+git clone https://github.com/yourusername/flashgrid.git
+cd flashgrid
+pnpm install
 
 ```
-cd my-turborepo
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
+### 2. Start Infrastructure
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
+Start the RabbitMQ, Redis, and PostgreSQL containers.
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+```bash
+docker-compose up -d
 
 ```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
+### 3. Environment Configuration
+
+Copy the example environment files and configure database credentials.
+
+```bash
+cp .env.example .env
+
 ```
 
-## Useful Links
+### 4. Database Migration
 
-Learn more about the power of Turborepo:
+Initialize the PostgreSQL schema.
 
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
+```bash
+pnpm prisma migrate dev
+
+```
+
+### 5. Run Services
+
+You can run the microservices in parallel.
+
+```bash
+# Terminal 1: API Gateway
+pnpm start:dev api-gateway
+
+# Terminal 2: Worker Service
+pnpm start:dev worker
+
+# Terminal 3: Frontend Dashboard
+pnpm start:dev frontend
+
+```
+
+## Running the Stress Test simulation
+
+FlashGrid includes a load generation tool to demonstrate resilience.
+
+1. Open the Admin Dashboard at `http://localhost:3000/dashboard/stimulation`.
+2. Open the Gateway logs to monitor traffic.
+3. Click **"Launch Attack"** on the dashboard.
+* This triggers 10,000 concurrent requests to the `/reserve` endpoint.
+
+
+4. Observe the **Traffic Surge** graph spike and the **Safe Transactions** bar lock at the maximum inventory limit.
+

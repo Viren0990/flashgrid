@@ -80,7 +80,7 @@ export default function SimulationDashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          eventId: "5fbb0d3c-2111-4bc0-adef-644b41dcf855",
+          eventId: "615cc003-c345-462f-a524-fed89ec4c9eb",
           count: 10000
         }),
       });
