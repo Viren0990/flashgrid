@@ -63,7 +63,6 @@ export class EventsGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     @SubscribeMessage('join_admin')
     handleJoinAdmin(@ConnectedSocket() client: Socket) {
         client.join('admin_room');
-        // console.log(`👨‍💻 Client ${client.id} joined admin dashboard`);
         return { status: 'Joined Admin Room' };
     }
 
@@ -72,10 +71,10 @@ export class EventsGateway implements OnGatewayInit, OnGatewayConnection, OnGate
         try {
             const parsedMessage = JSON.parse(message);
             if (parsedMessage.userId) {
-                console.log(`🎯 Sending update to User ${parsedMessage.userId}`);
+                console.log(`Sending update to User ${parsedMessage.userId}`);
                 this.server.to(`user-${parsedMessage.userId}`).emit('reservation_update', parsedMessage);
             } else {
-                console.log('⚠️ Message received without userId:', parsedMessage);
+                console.log('Message received without userId:', parsedMessage);
             }
         } catch (error) {
             console.error('Error parsing Redis message:', error);
@@ -112,10 +111,10 @@ export class EventsGateway implements OnGatewayInit, OnGatewayConnection, OnGate
             }
 
             client.join(`user-${userId}`);
-            console.log(`✅ User ${userId} connected and joined room 'user-${userId}'`);
+            console.log(`User ${userId} connected and joined room 'user-${userId}'`);
 
         } catch (err) {
-            console.log('❌ Connection rejected: Invalid token');
+            console.log('Connection rejected: Invalid token');
             client.disconnect();
         }
     }
